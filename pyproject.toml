@@ -1,0 +1,13 @@
+[project]
+name = "email-replier"
+version = "1.0.0"
+description = "A small app that answers course emails with Gemini"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "google-genai",
+    "langfuse",
+    "pydantic-ai-slim[google]",
+    "python-dotenv",
+    "uvicorn",
+]
