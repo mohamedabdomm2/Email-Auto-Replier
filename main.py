@@ -22,6 +22,7 @@ from google import genai
 from langfuse import get_client
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent, ModelRetry, UnexpectedModelBehavior
+from pydantic_ai.exceptions import ModelAPIError
 
 load_dotenv(Path(__file__).parent / ".env")     # copies the lines of .env into the environment
 
@@ -112,8 +113,43 @@ def step_3():
 #    contains a number of three or more digits that isn't in FACTS.
 # 4. Write write_reply(email), which returns a Reply even when the agent gives up.
 # Write your code here:
+class Reply(BaseModel):
+    topic: Literal["price_or_date", "refund", "other"]
+    text: str = Field(..., description="The text of the reply")
+    needs_human: bool = Field(..., description="Whether a human needs to follow up")
 
+agent = Agent(f"google:{MODEL}", output_type=Reply, instructions=RULES, retries=2)
 
+@agent.output_validator
+def check_numbers(reply: Reply) -> Reply:
+    allowed = set(re.findall(r"\d{3,}", FACTS.replace(",", "")))
+    for number in re.findall(r"\d{3,}", reply.text.replace(",", "")):
+        if number not in allowed:
+            raise ModelRetry(f"{number} is not in the facts. Use only numbers from the facts.")
+    return reply
+        
+def write_reply(email: str) -> Reply:
+    try:
+        return agent.run_sync(email).output
+    except (UnexpectedModelBehavior, ModelAPIError) as error:
+        print("Fallback used:", type(error).__name__)
+        return Reply(
+            topic="other",
+            text="A team member will follow up within 24 business hours.",
+            needs_human=True,
+        )
+
+# try:
+#     check_numbers(Reply(topic="other", text="It costs 450 EGP", needs_human=False))
+#     print("BAD: wrong price accepted")
+# except ModelRetry as error:
+#     print("GOOD:", error)
+
+def step_4():
+    for email in (QUESTION, REFUND, ARABIC, TRICK):
+        reply = write_reply(email)
+        print("\nEmail:", email)
+        print("Reply:", reply)
 
 # ===== STEP 5: see the traces =====
 # 1. If LANGFUSE_PUBLIC_KEY is set, call get_client() and then Agent.instrument_all().
