@@ -22,8 +22,10 @@ from google import genai
 from langfuse import get_client
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent, ModelRetry, UnexpectedModelBehavior
-from pydantic_ai.exceptions import ModelAPIError
-
+from pydantic_ai.exceptions import (
+    ModelAPIError, ModelConnectionError, ModelRateLimitError,
+    ModelRequestTimeout, ModelServerError, ModelUnavailableError,
+)
 load_dotenv(Path(__file__).parent / ".env")     # copies the lines of .env into the environment
 
 MODEL = os.environ.get("MODEL") or "gemini-flash-latest"
@@ -69,10 +71,9 @@ def pick(temperature=1, top_k=4, top_p=1):
     filtered_tokens = []
     
     for token, prob in sorted_tokens:
+        filtered_tokens.append(token)
         cumulative_probability += prob
-        if len(filtered_tokens) < top_k and cumulative_probability <= top_p:
-            filtered_tokens.append(token)
-        else:
+        if len(filtered_tokens) >= top_k or cumulative_probability >= top_p:
             break
 
     # 3. Randomly choose one of the filtered tokens
@@ -107,18 +108,15 @@ def step_3():
 
 
 # ===== STEP 4: control the output =====
-# 1. Write the class Reply with three fields: topic, text and needs_human.
-# 2. Create the agent: Agent(f"google:{MODEL}", output_type=Reply, instructions=RULES, retries=2)
-# 3. Write check_numbers(reply) with @agent.output_validator. It raises ModelRetry when the reply
-#    contains a number of three or more digits that isn't in FACTS.
-# 4. Write write_reply(email), which returns a Reply even when the agent gives up.
-# Write your code here:
 class Reply(BaseModel):
     topic: Literal["price_or_date", "refund", "other"]
     text: str = Field(..., description="The text of the reply")
     needs_human: bool = Field(..., description="Whether a human needs to follow up")
 
 agent = Agent(f"google:{MODEL}", output_type=Reply, instructions=RULES, retries=2)
+if os.environ.get("LANGFUSE_PUBLIC_KEY"):
+    get_client()
+    Agent.instrument_all()
 
 @agent.output_validator
 def check_numbers(reply: Reply) -> Reply:
@@ -127,17 +125,31 @@ def check_numbers(reply: Reply) -> Reply:
         if number not in allowed:
             raise ModelRetry(f"{number} is not in the facts. Use only numbers from the facts.")
     return reply
-        
+
+
+TEMPORARY = (ModelUnavailableError, ModelServerError, ModelRateLimitError,
+             ModelConnectionError, ModelRequestTimeout)
+BACKUP_MODEL = "google:gemini-flash-latest"
+
 def write_reply(email: str) -> Reply:
-    try:
-        return agent.run_sync(email).output
-    except (UnexpectedModelBehavior, ModelAPIError) as error:
-        print("Fallback used:", type(error).__name__)
-        return Reply(
-            topic="other",
-            text="A team member will follow up within 24 business hours.",
-            needs_human=True,
-        )
+
+    for attempt in range(3):
+        model = BACKUP_MODEL if attempt == 2 else None   # None = the agent's usual model
+        try:
+            return agent.run_sync(email, model=model).output
+        except TEMPORARY as error:
+            print(f"Attempt {attempt + 1} failed:", type(error).__name__)
+            if attempt < 2:
+                time.sleep(2 ** attempt + random.random())   # about 1s, then 2s
+        except (UnexpectedModelBehavior, ModelAPIError) as error:
+            print("Not retrying:", type(error).__name__)
+            break
+
+    return Reply(
+        topic="other",
+        text="A team member will follow up within 24 business hours.",
+        needs_human=True,
+    )
 
 # try:
 #     check_numbers(Reply(topic="other", text="It costs 450 EGP", needs_human=False))
@@ -152,11 +164,17 @@ def step_4():
         print("Reply:", reply)
 
 # ===== STEP 5: see the traces =====
-# 1. If LANGFUSE_PUBLIC_KEY is set, call get_client() and then Agent.instrument_all().
-# 2. Write step_5(): stop with a message if the keys are missing, answer QUESTION, call get_client().flush() so that the trace is sent,
-#    then open Langfuse and look for the prompt, the output, the tokens and the time.
-# Write your code here:
+def step_5():
+    if not os.environ.get("LANGFUSE_PUBLIC_KEY") or not os.environ.get("LANGFUSE_SECRET_KEY"):
+        print("Missing Langfuse keys. Please set LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY in your .env file.")
+        return
 
+    for email in (QUESTION, REFUND, ARABIC, TRICK):
+            reply = write_reply(email)
+            print("\nEmail:", email)
+            print("Reply:", reply)
+    get_client().flush()
+    print("Trace sent to Langfuse. Check your Langfuse dashboard for details.")
 
 
 # ===== STEP 6: our webhook =====
