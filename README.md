@@ -1,4 +1,4 @@
-# Nour's email auto-replier (ready to code)
+# Muhammed's email auto-replier (ready to code)
 
 One small app. A customer's email comes in, Gemini writes the reply, our code checks it, and Gmail saves it as a draft.
 
