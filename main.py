@@ -178,12 +178,19 @@ def step_5():
 
 
 # ===== STEP 6: our webhook =====
-# 1. Create app = FastAPI() and a class Email with sender, subject and body.
-# 2. Write POST /email. Refuse the request with 401 if the header X-Secret isn't our WEBHOOK_SECRET.
-# 3. Return the Reply. FastAPI turns it into JSON.
-# Start it with uvicorn and try it at http://127.0.0.1:8000/docs
-# Write your code here:
+app = FastAPI()
+class Email(BaseModel):
+    sender: str
+    subject: str
+    body: str
 
+@app.post("/email")
+def receive_email(email: Email, x_secret: Annotated[str | None, Header()] = None) -> Reply:
+
+    if x_secret != os.environ.get("WEBHOOK_SECRET"):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    email_text = f"Sender: {email.sender}\nSubject: {email.subject}\nBody: {email.body}"
+    return write_reply(email_text)
 
 
 # ===== STEPS 7 and 8 are in gmail.gs: connect Gmail, then send the reply =====
