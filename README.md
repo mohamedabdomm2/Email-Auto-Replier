@@ -67,7 +67,7 @@ sequenceDiagram
 | 📚 | **Grounded answers** | Tells the model to use only [`facts.md`](facts.md) |
 | 🧱 | **Structured output** | Every reply has `topic`, `text` and `needs_human` |
 | 🔢 | **Number check** | Rejects numbers of 3+ digits that aren’t in the facts |
-| 🔁 | **Retries and backup** | Retries temporary API errors, with a backup model on the last try |
+| 🔁 | **Retries and backup** | Retries temporary API errors; the last try uses a different model (`BACKUP_MODEL`, default `gemini-3.5-flash-lite`) |
 | 🙋 | **Human handoff** | Falls back to a person when no reply can be produced |
 | 🌍 | **Multilingual** | Replies in the customer’s language, such as Arabic or English |
 | 🔐 | **Protected webhook** | Requires a shared secret of 24+ characters, checked at start-up |
@@ -99,6 +99,7 @@ Open <http://127.0.0.1:8000/docs> and try `POST /email` with your `x-secret`:
 |---|---|
 | `GOOGLE_API_KEY` | Calling Gemini |
 | `MODEL` | Choosing the model |
+| `BACKUP_MODEL` | Choosing the model for the last try (optional, default `gemini-3.5-flash-lite`) |
 | `WEBHOOK_SECRET` | Protecting the webhook |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Tracing (optional) |
 

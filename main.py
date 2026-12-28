@@ -131,7 +131,9 @@ def check_numbers(reply: Reply) -> Reply:
 
 TEMPORARY = (ModelUnavailableError, ModelServerError, ModelRateLimitError,
              ModelConnectionError, ModelRequestTimeout)
-BACKUP_MODEL = "google:gemini-flash-latest"
+# The last try uses a different model, in case the usual one is down or rate-limited.
+# MODEL and BACKUP_MODEL are bare names; pydantic-ai gets the "google:" prefix.
+BACKUP_MODEL = "google:" + (os.environ.get("BACKUP_MODEL") or "gemini-3.5-flash-lite")
 
 def write_reply(email: str) -> Reply:
 
