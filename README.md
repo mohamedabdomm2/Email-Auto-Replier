@@ -70,7 +70,7 @@ sequenceDiagram
 | 🔁 | **Retries and backup** | Retries temporary API errors, with a backup model on the last try |
 | 🙋 | **Human handoff** | Falls back to a person when no reply can be produced |
 | 🌍 | **Multilingual** | Replies in the customer’s language, such as Arabic or English |
-| 🔐 | **Protected webhook** | Requires a shared secret |
+| 🔐 | **Protected webhook** | Requires a shared secret of 24+ characters, checked at start-up |
 | 📊 | **Tracing** | Shows prompts, tokens and timing in Langfuse |
 
 ## 🚀 Quick start
@@ -141,6 +141,7 @@ Open <http://127.0.0.1:8000/docs> and try `POST /email` with your `x-secret`:
 ## 🔒 Security and privacy
 
 - Never commit `.env`.
+- `WEBHOOK_SECRET` must be 24 characters or longer. The app refuses to start without it, and a missing secret never means "no password needed".
 - Stop the tunnel when you finish, because anyone with the address can reach your app.
 - Langfuse stores the text of emails and replies, so use made-up data.
 - Check Google’s data terms for your Gemini plan before using real emails.

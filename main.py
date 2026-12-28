@@ -6,12 +6,14 @@ This app reads an email and writes the reply.
 Try one step:         uv run python main.py 1
 Start the webhook:    uv run uvicorn main:app --reload      (from step 6)
 """
+import hmac
 import os
 import random
 import re
 import sys
 import time
 from collections import Counter
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 import inspect
@@ -178,7 +180,25 @@ def step_5():
 
 
 # ===== STEP 6: our webhook =====
-app = FastAPI()
+MIN_SECRET_LENGTH = 24          # a shorter secret can be guessed
+
+def webhook_secret() -> str:
+    secret = os.environ.get("WEBHOOK_SECRET") or ""
+    if len(secret) < MIN_SECRET_LENGTH:
+        raise SystemExit(
+            f"WEBHOOK_SECRET is missing or shorter than {MIN_SECRET_LENGTH} characters. "
+            "Put a long random text in .env, and the same text in the Apps Script properties."
+        )
+    return secret
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    webhook_secret()            # refuse to start, instead of accepting every request later
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 class Email(BaseModel):
     sender: str
     subject: str
@@ -187,7 +207,8 @@ class Email(BaseModel):
 @app.post("/email")
 def receive_email(email: Email, x_secret: Annotated[str | None, Header()] = None) -> Reply:
 
-    if x_secret != os.environ.get("WEBHOOK_SECRET"):
+    # compare_digest keeps the check constant-time, and bytes keep a non-ASCII secret from crashing it.
+    if not hmac.compare_digest((x_secret or "").encode(), webhook_secret().encode()):
         raise HTTPException(status_code=401, detail="Unauthorized")
     email_text = f"Sender: {email.sender}\nSubject: {email.subject}\nBody: {email.body}"
     return write_reply(email_text)
