@@ -7,7 +7,7 @@
  */
 const LABEL = 'auto-replier';        // only emails with this label are answered
 const DONE = 'auto-replied';       // added afterwards, so nothing is answered twice
-const SEND = false;                // false: save a draft. true: send it, unless a person is needed
+const SEND = false;                // false: save a draft. true: send it, unless a person is needed or it is a refund
 
 
 // ===== STEP 7: connect Gmail =====
@@ -49,14 +49,16 @@ function askOurApp(message) {
 
 // ===== STEP 8: send the reply =====
 // 1. Write answer(message, reply): message.createDraftReply(reply.text), or message.reply(reply.text)
-//    when SEND is true and reply.needs_human is false.
+//    when SEND is true, reply.needs_human is false and reply.topic is not 'refund'.
 // 2. Write finish(thread), which adds the DONE label.
 // 3. Write isAutomatic(message): true for our own messages and for no-reply senders. This prevents endless loops.
 // 4. Write startTrigger(), which runs checkMail every minute. Run it once.
 // 5. Add the three calls to checkMail().
 
 function answer(message, reply) {
-  if (SEND && !reply.needs_human) {
+  // A refund is never sent automatically, whatever the model says about it.
+  const sendable = SEND && !reply.needs_human && reply.topic !== 'refund';
+  if (sendable) {
     message.reply(reply.text);
   } else {
     message.createDraftReply(reply.text);

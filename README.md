@@ -115,7 +115,7 @@ Open <http://127.0.0.1:8000/docs> and try `POST /email` with your `x-secret`:
 5. Send a test email from a different address, run `checkMail` and look in **Drafts**.
 6. Run `startTrigger` to check every 5 minutes, and `stopTrigger` to stop.
 
-`SEND = false` saves drafts only. With `SEND = true`, replies are sent unless `needs_human` is true.
+`SEND = false` saves drafts only. With `SEND = true`, replies are sent unless `needs_human` is true or the reply is a refund: `topic == "refund"` always becomes a draft, because that decision is made in code, not by the model.
 
 ## 🧪 Learning steps
 
