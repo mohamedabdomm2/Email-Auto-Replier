@@ -57,7 +57,7 @@ def step_1():
 # ===== STEP 2: change the settings =====
 # (New Gemini models ignore temperature, top_k and top_p, so we try those three on our own list.)
 
-def pick(temperature=1, top_k=4, top_p=): i 
+def pick(temperature=1, top_k=4, top_p=1):
     # Part A: pick one token from CHANCES
     CHANCES = {"Sunday": 0.6, "Monday": 0.25, "soon": 0.1, "banana": 0.05}
     # 1. Adjust chances by temperature
