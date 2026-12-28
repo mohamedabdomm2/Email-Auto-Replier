@@ -1,63 +1,147 @@
-# Muhammed's email auto-replier (ready to code)
+<div align="center">
 
-One small app. A customer's email comes in, Gemini writes the reply, our code checks it, and Gmail saves it as a draft.
+# 📬 Email Auto-Replier
 
-    Gmail  ->  our app (main.py)  ->  Gemini
-      ^              |        \
-      |              |         ->  Langfuse (what happened inside)
-      +--- reply ----+
+**An AI assistant that answers a training center’s course emails, with guardrails.**
 
-This is the version you complete during the session. Look for the `STEP` headings: each one says what to write. If you miss a step, copy it from the finished version, under the same heading.
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-webhook-009688?logo=fastapi&logoColor=white)
+![Pydantic AI](https://img.shields.io/badge/Pydantic_AI-structured_output-E92063?logo=pydantic&logoColor=white)
+![Gemini](https://img.shields.io/badge/Google-Gemini-8E75B2?logo=googlegemini&logoColor=white)
+![Apps Script](https://img.shields.io/badge/Google-Apps_Script-4285F4?logo=google&logoColor=white)
 
-| File | What it is |
+[How it works](#-how-it-works) • [Features](#-features) • [Quick start](#-quick-start) • [Connect Gmail](#-connect-gmail) • [Privacy](#-security-and-privacy)
+
+</div>
+
+---
+
+A customer emails a question, Gemini writes a reply using only the course facts, the code checks it, and Gmail saves it as a draft.
+
+## 🧭 How it works
+
+```mermaid
+flowchart LR
+    C([👤 Customer]) -->|email| G[📥 Gmail]
+    G --> S[⚙️ Apps Script]
+    S -->|POST /email| T[☁️ Cloudflare Tunnel]
+    T --> A[🚀 FastAPI app]
+    A <-->|prompt and reply| L[✨ Gemini]
+    A -.->|traces| F[📊 Langfuse]
+    A -->|checked reply| S
+    S -->|draft or send| G
+```
+
+<details>
+<summary><b>See every request, step by step</b></summary>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant G as Gmail
+    participant S as Apps Script
+    participant T as Tunnel
+    participant A as FastAPI
+    participant L as Gemini
+    participant F as Langfuse
+
+    S->>G: Search for new emails
+    G-->>S: Newest message
+    S->>T: POST /email + secret
+    T->>A: Forward request
+    A->>L: Rules, facts and email
+    L-->>A: Structured reply
+    A->>A: Validate numbers
+    A-)F: Send trace
+    A-->>T: 200 + JSON
+    T-->>S: 200 + JSON
+    S->>G: Save draft or send
+```
+
+</details>
+
+## ✨ Features
+
+| | Feature | What it does |
+|---|---|---|
+| 📚 | **Grounded answers** | Tells the model to use only [`facts.md`](facts.md) |
+| 🧱 | **Structured output** | Every reply has `topic`, `text` and `needs_human` |
+| 🔢 | **Number check** | Rejects numbers of 3+ digits that aren’t in the facts |
+| 🔁 | **Retries and backup** | Retries temporary API errors, with a backup model on the last try |
+| 🙋 | **Human handoff** | Falls back to a person when no reply can be produced |
+| 🌍 | **Multilingual** | Replies in the customer’s language, such as Arabic or English |
+| 🔐 | **Protected webhook** | Requires a shared secret |
+| 📊 | **Tracing** | Shows prompts, tokens and timing in Langfuse |
+
+## 🚀 Quick start
+
+You need [uv](https://docs.astral.sh/uv/) and a [Gemini API key](https://aistudio.google.com/apikey).
+
+```bash
+git clone https://github.com/mohamedabdomm2/Email-Auto-Replier.git
+cd Email-Auto-Replier
+uv sync
+cp .env.example .env      # then fill in your keys
+uv run uvicorn main:app --reload
+```
+
+Open <http://127.0.0.1:8000/docs> and try `POST /email` with your `x-secret`:
+
+```json
+{
+  "sender": "omar@example.com",
+  "subject": "Python course",
+  "body": "Hi, when does the next Python course start, and how much is it?"
+}
+```
+
+| Setting | Needed for |
 |---|---|
-| `main.py` | The app: steps 1 to 6 |
-| `gmail.gs` | The Gmail side: steps 7 and 8 |
-| `facts.md` | The only facts the app may use |
-| `.env.example` | The settings. Copy it to `.env`. |
+| `GOOGLE_API_KEY` | Calling Gemini |
+| `MODEL` | Choosing the model |
+| `WEBHOOK_SECRET` | Protecting the webhook |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Tracing (optional) |
 
-## Before the session
+## 📧 Connect Gmail
 
-1. Install [uv](https://docs.astral.sh/uv/), then run `uv sync` in this folder.
-2. Copy `.env.example` to `.env` and fill in `GOOGLE_API_KEY` (create one at https://aistudio.google.com/apikey).
-3. For step 5, create a free project at https://cloud.langfuse.com and add its keys to `.env`.
-4. For step 7, create a Gmail account just for testing. Don't use your own mailbox.
+> [!WARNING]
+> Use a Gmail account made only for testing.
 
-## The steps
+1. In a second terminal, run `cloudflared tunnel --url http://127.0.0.1:8000`.
+2. In Gmail, create the label `auto-reply` and a filter that adds it to mail sent to `yourname+courses@gmail.com`.
+3. At <https://script.google.com>, create a project and paste in [`gmail.gs`](gmail.gs).
+4. Under **Project Settings > Script Properties**, add `WEBHOOK_URL` (tunnel address + `/email`) and `WEBHOOK_SECRET`.
+5. Send a test email from a different address, run `checkMail` and look in **Drafts**.
+6. Run `startTrigger` to check every 5 minutes, and `stopTrigger` to stop.
 
-| Step | What we add | Try it |
+`SEND = false` saves drafts only. With `SEND = true`, replies are sent unless `needs_human` is true.
+
+## 🧪 Learning steps
+
+| Step | Topic | Command |
 |---|---|---|
 | 1 | Call Gemini | `uv run python main.py 1` |
-| 2 | Change the settings: our own picker, then Gemini | `uv run python main.py 2` |
-| 3 | Control the input: rules and facts | `uv run python main.py 3` |
-| 4 | Control the output: Pydantic AI | `uv run python main.py 4` |
-| 5 | See the traces: Langfuse | `uv run python main.py 5` |
-| 6 | Our webhook: FastAPI | `uv run uvicorn main:app --reload`, then http://127.0.0.1:8000/docs |
-| 7 | Connect Gmail | Run `checkMail` in Apps Script |
-| 8 | Send the reply | Run `startTrigger` in Apps Script |
+| 2 | Model settings | `uv run python main.py 2` |
+| 3 | Rules and facts | `uv run python main.py 3` |
+| 4 | Validated output | `uv run python main.py 4` |
+| 5 | Tracing | `uv run python main.py 5` |
+| 6 | Webhook | `uv run uvicorn main:app --reload` |
+| 7–8 | Gmail | `checkMail`, then `startTrigger` |
 
-## Connecting Gmail (steps 7 and 8)
+## 📁 Project structure
 
-1. Put any long random text in `.env` as `WEBHOOK_SECRET`, and start the app with uvicorn.
-2. Apps Script runs on Google's servers, so the app needs a public address. In a second terminal, run
-   `cloudflared tunnel --url http://127.0.0.1:8000` and copy the https address it prints.
-   The address changes every time, and anyone who has it can reach your app, so stop the tunnel after the session.
-3. In the test mailbox, create the label `auto-reply` and a filter: emails sent to `yourname+courses@gmail.com` get that label.
-4. Open https://script.google.com with the test account, create a project and paste `gmail.gs` into it.
-5. In Project Settings > Script Properties, add `WEBHOOK_URL` (the public address + `/email`) and `WEBHOOK_SECRET`.
-6. Send an email to `yourname+courses@gmail.com` from a **different** address. The script never answers its own account.
-7. Run `checkMail`, allow access, and look in Drafts.
+```text
+├── main.py          # App: Gemini, validation, webhook
+├── gmail.gs         # Gmail connection
+├── facts.md         # The course facts
+├── .env.example     # Settings template
+└── pyproject.toml   # Dependencies
+```
 
-`SEND` starts as `false`, so the app only saves drafts. Change it to `true` when you trust the replies.
-Even then, emails that need a person stay drafts. Run `stopTrigger` when you are done.
+## 🔒 Security and privacy
 
-Each thread is answered once. To test the same thread again, remove its `auto-replied` label.
-
-## Good to know
-
-- New Gemini models ignore `temperature`, `top_p` and `top_k`, and later ones will refuse them
-  (https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.6). Step 2 shows these three on our own small list.
-- To keep the text of emails out of Langfuse, use `Agent.instrument_all(InstrumentationSettings(include_content=False))`,
-  imported from `pydantic_ai.models.instrumented`.
-- The free Gemini tier has limits, and Google may use what you send on it. Use made-up emails only.
-- Langfuse stores the full text of every email and reply, so ask the same question about real customer data.
+- Never commit `.env`.
+- Stop the tunnel when you finish, because anyone with the address can reach your app.
+- Langfuse stores the text of emails and replies, so use made-up data.
+- Check Google’s data terms for your Gemini plan before using real emails.
+- The number check is not a full fact check, so review drafts before sending.
