@@ -11,3 +11,8 @@ dependencies = [
     "python-dotenv",
     "uvicorn",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest",
+]

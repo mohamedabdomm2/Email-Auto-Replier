@@ -155,11 +155,7 @@ def write_reply(email: str) -> Reply:
         needs_human=True,
     )
 
-# try:
-#     check_numbers(Reply(topic="other", text="It costs 450 EGP", needs_human=False))
-#     print("BAD: wrong price accepted")
-# except ModelRetry as error:
-#     print("GOOD:", error)
+# The number check is tested in test_main.py: uv run pytest
 
 def step_4():
     for email in (QUESTION, REFUND, ARABIC, TRICK):

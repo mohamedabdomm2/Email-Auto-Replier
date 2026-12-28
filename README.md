@@ -135,6 +135,7 @@ Open <http://127.0.0.1:8000/docs> and try `POST /email` with your `x-secret`:
 ├── main.py          # App: Gemini, validation, webhook
 ├── gmail.gs         # Gmail connection
 ├── facts.md         # The course facts
+├── test_main.py     # Tests for the number check
 ├── .env.example     # Settings template
 └── pyproject.toml   # Dependencies
 ```
