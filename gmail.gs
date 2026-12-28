@@ -13,7 +13,7 @@ const SEND = false;                // false: save a draft. true: send it, unless
 // ===== STEP 7: connect Gmail =====
 // Write askOurApp(message): POST the sender, the subject and the body to WEBHOOK_URL with UrlFetchApp.fetch.
 // Put the secret in the header 'X-Secret'. Return the parsed JSON, or null if the status isn't 200.
-// Then write checkMail(): search for 'label:auto-reply -label:auto-replied', call askOurApp for the newest
+// Then write checkMail(): search for 'label:auto-replier -label:auto-replied', call askOurApp for the newest
 // message of each thread, and log the reply.
 
 function askOurApp(message) {

@@ -108,7 +108,7 @@ Open <http://127.0.0.1:8000/docs> and try `POST /email` with your `x-secret`:
 > Use a Gmail account made only for testing.
 
 1. In a second terminal, run `cloudflared tunnel --url http://127.0.0.1:8000`.
-2. In Gmail, create the label `auto-reply` and a filter that adds it to mail sent to `yourname+courses@gmail.com`.
+2. In Gmail, create the label `auto-replier` (the same name as `LABEL` in `gmail.gs`) and a filter that adds it to mail sent to `yourname+courses@gmail.com`.
 3. At <https://script.google.com>, create a project and paste in [`gmail.gs`](gmail.gs).
 4. Under **Project Settings > Script Properties**, add `WEBHOOK_URL` (tunnel address + `/email`) and `WEBHOOK_SECRET`.
 5. Send a test email from a different address, run `checkMail` and look in **Drafts**.
